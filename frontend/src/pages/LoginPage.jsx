@@ -38,8 +38,8 @@ const LoginPage = () => {
       // Call the real login API
       const response = await loginCustomer({ email, password });
       
-      // Extract customer, token, and role from response
-      const { customer, token } = response.data;
+      // Extract customer, token, and role from response (response is flat, not nested)
+      const { customer, token } = response;
       
       // Store in AuthContext (which persists to localStorage)
       login(customer, token, customer.role);
