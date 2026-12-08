@@ -3,8 +3,9 @@ const mongoose = require('mongoose');
 const parcelSchema = new mongoose.Schema({
   trackingId: {
     type: String,
+    required: [true, 'Tracking ID is required'],
     unique: true,
-    required: true
+    trim: true
   },
   customerId: {
     type: mongoose.Schema.Types.ObjectId,
@@ -24,24 +25,35 @@ const parcelSchema = new mongoose.Schema({
   weightKg: {
     type: Number,
     required: [true, 'Weight is required'],
-    min: [0.1, 'Weight must be at least 0.1 kg']
+    min: [0.1, 'Weight must be at least 0.1 kg'],
+    max: [30, 'Weight cannot exceed 30 kg']
   },
   serviceType: {
     type: String,
-    enum: ['standard', 'express'],
-    required: [true, 'Service type is required']
-  },
-  status: {
-    type: String,
-    enum: ['booked', 'in-transit', 'out-for-delivery', 'delivered', 'cancelled'],
-    default: 'booked'
+    enum: {
+      values: ['standard', 'express'],
+      message: 'Service type must be standard or express'
+    },
+    default: 'standard'
   },
   charge: {
     type: Number,
-    required: [true, 'Charge is required']
+    required: [true, 'Charge is required'],
+    min: [0, 'Charge cannot be negative']
+  },
+  status: {
+    type: String,
+    enum: {
+      values: ['booked', 'in-transit', 'out-for-delivery', 'delivered', 'cancelled'],
+      message: 'Invalid status value'
+    },
+    default: 'booked'
   }
 }, {
   timestamps: true
 });
+
+// Compound index: fast lookup of parcels per customer, newest first
+parcelSchema.index({ customerId: 1, createdAt: -1 });
 
 module.exports = mongoose.model('Parcel', parcelSchema);

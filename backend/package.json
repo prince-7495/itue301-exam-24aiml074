@@ -5,7 +5,8 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "dev": "nodemon server.js"
+    "dev": "nodemon server.js",
+    "seed": "node seed/seedHubs.js"
   },
   "keywords": ["express", "mongodb", "jwt", "courier", "booking"],
   "author": "24AIML074",

@@ -10,7 +10,7 @@ const customerSchema = new mongoose.Schema({
     type: String,
     required: [true, 'Email is required'],
     unique: true,
-    lowercase: true,
+    lowercase: true,  // Always stored in lowercase
     trim: true,
     match: [/^\S+@\S+\.\S+$/, 'Please provide a valid email']
   },
@@ -18,16 +18,18 @@ const customerSchema = new mongoose.Schema({
     type: String,
     required: [true, 'Password is required'],
     minlength: [6, 'Password must be at least 6 characters'],
-    select: false  // Never return password by default
+    select: false  // NEVER returned by default — use .select('+password') when needed
   },
   phone: {
     type: String,
-    required: [true, 'Phone number is required'],
     trim: true
   },
   role: {
     type: String,
-    enum: ['customer', 'agent', 'admin'],
+    enum: {
+      values: ['customer', 'agent', 'admin'],
+      message: 'Role must be customer, agent or admin'
+    },
     default: 'customer'
   }
 }, {

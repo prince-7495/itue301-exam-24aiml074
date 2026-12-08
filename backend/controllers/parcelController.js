@@ -1,7 +1,12 @@
 const Parcel = require('../models/Parcel');
+const Hub = require('../models/Hub');
+
+// ── Helpers ───────────────────────────────────────────────────────────────────
 
 /**
- * Generate unique tracking ID
+ * Generate a unique tracking ID.
+ * Format: SP + base-36 timestamp + 4 random uppercase chars
+ * Example: SPLX1Y2Z3A4B
  */
 const generateTrackingId = () => {
   const timestamp = Date.now().toString(36).toUpperCase();
@@ -10,14 +15,24 @@ const generateTrackingId = () => {
 };
 
 /**
- * Calculate parcel charge
- * Standard: ₹50 + ₹20 × weightKg
- * Express: (₹50 + ₹20 × weightKg) × 1.5
+ * Server-side charge calculation — client value is ALWAYS ignored.
+ * Standard : charge = 50 + (20 × weightKg)
+ * Express  : charge = (50 + (20 × weightKg)) × 1.5
+ * Result rounded to nearest rupee.
+ *
+ * Examples:
+ *   2 kg standard → 50 + 40 = ₹90
+ *   2 kg express  → 90 × 1.5 = ₹135
  */
 const calculateCharge = (weightKg, serviceType) => {
-  const baseCharge = 50 + (20 * weightKg);
-  return serviceType === 'express' ? Math.round(baseCharge * 1.5) : Math.round(baseCharge);
+  const base = 50 + (20 * weightKg);
+  return serviceType === 'express' ? Math.round(base * 1.5) : Math.round(base);
 };
+
+// Forward-only delivery status flow (cancelled is handled separately)
+const STATUS_FLOW = ['booked', 'in-transit', 'out-for-delivery', 'delivered'];
+
+// ── Controllers ───────────────────────────────────────────────────────────────
 
 /**
  * @desc    Book a new parcel
@@ -27,14 +42,31 @@ const calculateCharge = (weightKg, serviceType) => {
 exports.bookParcel = async (req, res, next) => {
   try {
     const { originHubId, destinationCity, weightKg, serviceType } = req.body;
-    
-    // Generate tracking ID
-    const trackingId = generateTrackingId();
-    
-    // Calculate charge
+
+    // 1. Verify origin hub exists
+    const hub = await Hub.findById(originHubId);
+    if (!hub) {
+      return res.status(400).json({
+        success: false,
+        message: 'Origin hub not found'
+      });
+    }
+
+    // 2. Verify hub is operational
+    if (!hub.isOperational) {
+      return res.status(400).json({
+        success: false,
+        message: 'Origin hub is not operational'
+      });
+    }
+
+    // 3. Server calculates charge — never trust client value
     const charge = calculateCharge(weightKg, serviceType);
-    
-    // Create parcel
+
+    // 4. Generate unique tracking ID (server-controlled)
+    const trackingId = generateTrackingId();
+
+    // 5. Associate parcel with the authenticated customer
     const parcel = await Parcel.create({
       trackingId,
       customerId: req.user.id,
@@ -45,10 +77,10 @@ exports.bookParcel = async (req, res, next) => {
       charge,
       status: 'booked'
     });
-    
-    // Populate origin hub details
+
+    // 6. Return with hub details populated
     await parcel.populate('originHubId', 'name city');
-    
+
     res.status(201).json({
       success: true,
       message: 'Parcel booked successfully',
@@ -60,17 +92,17 @@ exports.bookParcel = async (req, res, next) => {
 };
 
 /**
- * @desc    Get customer's own parcels
+ * @desc    Get the logged-in customer's parcels
  * @route   GET /api/v1/parcels/my
  * @access  Customer only
  */
 exports.getMyParcels = async (req, res, next) => {
   try {
-    // Filter parcels by authenticated customer's ID
-    const parcels = await Parcel.find({ customerId: req.user.id })
-      .populate('originHubId', 'name city')
-      .sort({ createdAt: -1 });
-    
+    const parcels = await Parcel
+      .find({ customerId: req.user.id })
+      .populate('originHubId', 'name city')   // hub name and city only
+      .sort({ createdAt: -1 });               // newest first
+
     res.status(200).json({
       success: true,
       count: parcels.length,
@@ -82,33 +114,40 @@ exports.getMyParcels = async (req, res, next) => {
 };
 
 /**
- * @desc    Cancel customer's own parcel
+ * @desc    Cancel customer's own parcel (booked status only)
  * @route   PATCH /api/v1/parcels/:id/cancel
- * @access  Owner only (customer who owns the parcel)
+ * @access  Owner only
  */
 exports.cancelParcel = async (req, res, next) => {
   try {
     const parcel = await Parcel.findById(req.params.id);
-    
+
     if (!parcel) {
       return res.status(404).json({
         success: false,
         message: 'Parcel not found'
       });
     }
-    
-    // Verify ownership
+
+    // Ownership check
     if (parcel.customerId.toString() !== req.user.id) {
       return res.status(403).json({
         success: false,
         message: 'Access forbidden. You can only cancel your own parcels.'
       });
     }
-    
-    // Update status to cancelled
+
+    // Business rule: only booked parcels can be cancelled
+    if (parcel.status !== 'booked') {
+      return res.status(400).json({
+        success: false,
+        message: 'Only booked parcels can be cancelled'
+      });
+    }
+
     parcel.status = 'cancelled';
     await parcel.save();
-    
+
     res.status(200).json({
       success: true,
       message: 'Parcel cancelled successfully',
@@ -120,36 +159,57 @@ exports.cancelParcel = async (req, res, next) => {
 };
 
 /**
- * @desc    Update parcel status (agent operation)
+ * @desc    Move parcel status one step forward in the delivery flow
  * @route   PATCH /api/v1/parcels/:id/status
  * @access  Agent only
+ *
+ * Allowed flow: booked → in-transit → out-for-delivery → delivered
+ * Backward, skip, and post-delivered transitions are all rejected.
+ * Cancelled parcels cannot be moved through the delivery flow.
  */
 exports.updateParcelStatus = async (req, res, next) => {
   try {
-    const { status } = req.body;
-    
-    // Validate status
-    const validStatuses = ['booked', 'in-transit', 'out-for-delivery', 'delivered', 'cancelled'];
-    if (!status || !validStatuses.includes(status)) {
+    const { status: newStatus } = req.body;
+
+    // Validate the requested status is in the flow
+    if (!newStatus || !STATUS_FLOW.includes(newStatus)) {
       return res.status(400).json({
         success: false,
-        message: 'Invalid status value. Must be one of: booked, in-transit, out-for-delivery, delivered, cancelled'
+        message: `Invalid status. Must be one of: ${STATUS_FLOW.join(', ')}`
       });
     }
-    
+
     const parcel = await Parcel.findById(req.params.id);
-    
+
     if (!parcel) {
       return res.status(404).json({
         success: false,
         message: 'Parcel not found'
       });
     }
-    
-    // Update status
-    parcel.status = status;
+
+    // Cancelled parcels cannot re-enter the delivery flow
+    if (parcel.status === 'cancelled') {
+      return res.status(400).json({
+        success: false,
+        message: 'Cancelled parcels cannot be updated'
+      });
+    }
+
+    const currentIndex = STATUS_FLOW.indexOf(parcel.status);
+    const newIndex = STATUS_FLOW.indexOf(newStatus);
+
+    // Strict forward-only: new index must be exactly currentIndex + 1
+    if (newIndex !== currentIndex + 1) {
+      return res.status(400).json({
+        success: false,
+        message: `Invalid status transition: "${parcel.status}" → "${newStatus}". Parcels must move forward one step at a time.`
+      });
+    }
+
+    parcel.status = newStatus;
     await parcel.save();
-    
+
     res.status(200).json({
       success: true,
       message: 'Parcel status updated successfully',
