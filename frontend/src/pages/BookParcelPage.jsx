@@ -1,12 +1,15 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
-import { bookParcel } from '../api/api';
+import { bookParcel, fetchHubs } from '../api/api';
 import './BookParcelPage.css';
 
 const BookParcelPage = () => {
   const { token, logout } = useAuth();
   const navigate = useNavigate();
+
+  const [hubs, setHubs] = useState([]);
+  const [loadingHubs, setLoadingHubs] = useState(true);
 
   const [formData, setFormData] = useState({
     originHub: '',
@@ -19,6 +22,23 @@ const BookParcelPage = () => {
   const [submitting, setSubmitting]   = useState(false);
   const [serverError, setServerError] = useState('');
   const [successInfo, setSuccessInfo] = useState(null); // { trackingId }
+
+  // ── Fetch hubs on mount ───────────────────────────────────────────────────
+  useEffect(() => {
+    const loadHubs = async () => {
+      try {
+        const response = await fetchHubs();
+        // Filter to only operational hubs
+        const operationalHubs = response.hubs.filter(hub => hub.isOperational);
+        setHubs(operationalHubs);
+      } catch (err) {
+        console.error('Failed to load hubs:', err);
+      } finally {
+        setLoadingHubs(false);
+      }
+    };
+    loadHubs();
+  }, []);
 
   // ── Controlled input handler ──────────────────────────────────────────────
   const handleChange = (e) => {
@@ -124,16 +144,21 @@ const BookParcelPage = () => {
           <div className="form-row">
             <div className="form-group">
               <label htmlFor="originHub">Origin Hub *</label>
-              <input
-                type="text"
+              <select
                 id="originHub"
                 name="originHub"
                 value={formData.originHub}
                 onChange={handleChange}
-                placeholder="Enter origin hub"
                 className={`form-input ${errors.originHub ? 'error' : ''}`}
-                disabled={submitting}
-              />
+                disabled={submitting || loadingHubs}
+              >
+                <option value="">Select origin hub</option>
+                {hubs.map(hub => (
+                  <option key={hub._id} value={hub._id}>
+                    {hub.name} - {hub.city}
+                  </option>
+                ))}
+              </select>
               {errors.originHub && <span className="error-text">{errors.originHub}</span>}
             </div>
 

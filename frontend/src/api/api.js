@@ -57,6 +57,12 @@ export const registerCustomer = (payload) =>
 export const loginCustomer = (payload) =>
   apiRequest('/auth/login', { method: 'POST', body: JSON.stringify(payload) });
 
+// ─── Hub endpoints ───────────────────────────────────────────────────────────
+
+/** GET /hubs — fetch all hubs (public) */
+export const fetchHubs = () =>
+  apiRequest('/hubs', { method: 'GET' });
+
 // ─── Parcel endpoints ────────────────────────────────────────────────────────
 
 /** GET /parcels/my — fetch the logged-in customer's parcels */
