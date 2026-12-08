@@ -99,8 +99,8 @@ const LoginPage = () => {
 
           <div className="test-credentials">
             <p><strong>Test Account:</strong></p>
-            <p>Email: <code>prince24aiml@test.com</code></p>
-            <p>Password: <code>prince1234</code></p>
+            <p>Email: <code>test@swiftparcel.com</code></p>
+            <p>Password: <code>password123</code></p>
           </div>
         </form>
       </div>
