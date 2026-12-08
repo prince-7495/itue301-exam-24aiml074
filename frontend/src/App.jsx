@@ -8,7 +8,7 @@ import BookParcelPage from './pages/BookParcelPage';
 import MyParcelsPage from './pages/MyParcelsPage';
 import './App.css';
 
-// Lazy load AgentPanel
+// Lazy load AgentPanel — only downloaded when /agent route is visited
 const AgentPanel = lazy(() => import('./pages/AgentPanel'));
 
 function App() {
@@ -45,7 +45,7 @@ function App() {
                   <Suspense fallback={
                     <div className="loading-fallback">
                       <div className="spinner"></div>
-                      <p>Loading Agent Panel...</p>
+                      <p>Loading agent tools...</p>
                     </div>
                   }>
                     <AgentPanel />

@@ -1,0 +1,37 @@
+SwiftParcel — Production Build Output (AFTER Lazy Loading)
+Task 2 — Phase 2 Evidence
+Generated: 2026-12-08
+===========================================================
+
+Command: npm run build (inside /frontend)
+Vite version: 8.4.2
+Modules transformed: 40
+
+Build output:
+  dist/index.html                        0.45 kB │ gzip:  0.29 kB
+  dist/assets/AgentPanel-BaR6VwtA.css    1.25 kB │ gzip:  0.55 kB
+  dist/assets/index-DjQrc_1E.css        10.46 kB │ gzip:  2.46 kB
+  dist/assets/AgentPanel-bHRtK4QU.js     1.27 kB │ gzip:  0.42 kB   ← SEPARATE CHUNK
+  dist/assets/index-B7cTxrer.js        272.59 kB │ gzip: 86.15 kB   ← MAIN BUNDLE
+
+Build time: 206ms
+
+KEY EVIDENCE:
+- AgentPanel-bHRtK4QU.js is a SEPARATE JavaScript chunk (1.27 kB).
+- It is NOT merged into index-B7cTxrer.js (the main bundle).
+- This chunk only downloads when the /agent route is opened.
+- Vite code-splitting is driven by React.lazy(() => import('./pages/AgentPanel'))
+  in frontend/src/App.jsx.
+
+===========================================================
+BEFORE lazy loading (temporary static import, measured earlier):
+  dist/assets/index-DBJ_sarK.js   267.20 kB  (single bundle — no AgentPanel chunk)
+
+AFTER lazy loading (current build):
+  dist/assets/index-B7cTxrer.js   272.59 kB  (main bundle)
+  dist/assets/AgentPanel-*.js       1.27 kB  (separate AgentPanel chunk)
+
+Note: The main bundle is slightly larger in the AFTER build because
+Task 2 added new code (api.js helper, filter logic, API integration).
+The AgentPanel code itself (1.27 kB) is correctly split out and deferred.
+===========================================================

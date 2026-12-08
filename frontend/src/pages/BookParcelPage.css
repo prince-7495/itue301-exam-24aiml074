@@ -29,6 +29,57 @@
   font-size: 1rem;
 }
 
+/* ── Success banner ─────────────────────────────────────────────────────── */
+.success-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 1rem;
+  background: #dcfce7;
+  border: 2px solid #86efac;
+  border-radius: 12px;
+  padding: 1.25rem 1.5rem;
+  margin-bottom: 1.5rem;
+}
+
+.success-icon {
+  font-size: 1.5rem;
+  line-height: 1;
+}
+
+.success-banner strong {
+  display: block;
+  color: #15803d;
+  font-size: 1.05rem;
+  margin-bottom: 0.25rem;
+}
+
+.success-banner p {
+  color: #166534;
+  margin: 0;
+  font-size: 0.95rem;
+}
+
+.tracking-id-display {
+  font-family: monospace;
+  font-weight: 700;
+  background: #bbf7d0;
+  padding: 0.15rem 0.5rem;
+  border-radius: 6px;
+  font-size: 1rem;
+}
+
+/* ── Server error ───────────────────────────────────────────────────────── */
+.server-error-msg {
+  background: #fee2e2;
+  color: #dc2626;
+  padding: 0.9rem 1.25rem;
+  border-radius: 10px;
+  font-weight: 500;
+  margin-bottom: 1.5rem;
+  border-left: 4px solid #dc2626;
+}
+
+/* ── Form ───────────────────────────────────────────────────────────────── */
 .booking-form {
   display: flex;
   flex-direction: column;
@@ -59,11 +110,18 @@
   border-radius: 10px;
   font-size: 1rem;
   transition: border-color 0.2s;
+  background: white;
 }
 
 .form-input:focus {
   outline: none;
   border-color: #667eea;
+}
+
+.form-input:disabled {
+  background: #f3f4f6;
+  color: #9ca3af;
+  cursor: not-allowed;
 }
 
 .form-input.error {
@@ -73,9 +131,9 @@
 .error-text {
   color: #ef4444;
   font-size: 0.85rem;
-  margin-top: 0.25rem;
 }
 
+/* ── Charge display ─────────────────────────────────────────────────────── */
 .charge-display {
   background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
   padding: 1.5rem;
@@ -83,7 +141,6 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-top: 1rem;
 }
 
 .charge-label {
@@ -98,6 +155,14 @@
   font-weight: 700;
 }
 
+.charge-note {
+  color: #9ca3af;
+  font-size: 0.82rem;
+  margin-top: -0.75rem;
+  font-style: italic;
+}
+
+/* ── Submit button ──────────────────────────────────────────────────────── */
 .submit-btn {
   background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
   color: white;
@@ -107,14 +172,21 @@
   font-size: 1.1rem;
   font-weight: 700;
   cursor: pointer;
-  transition: transform 0.2s, box-shadow 0.2s;
+  transition: transform 0.2s, box-shadow 0.2s, opacity 0.2s;
 }
 
-.submit-btn:hover {
+.submit-btn:hover:not(:disabled) {
   transform: translateY(-2px);
   box-shadow: 0 10px 20px rgba(102, 126, 234, 0.4);
 }
 
+.submit-btn:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+  transform: none;
+}
+
+/* ── Responsive ─────────────────────────────────────────────────────────── */
 @media (max-width: 768px) {
   .book-parcel-page {
     padding: 1rem;

@@ -1,87 +1,93 @@
 import { useState } from 'react';
+import { useAuth } from '../context/AuthContext';
+import { bookParcel } from '../api/api';
 import './BookParcelPage.css';
 
 const BookParcelPage = () => {
+  const { token } = useAuth();
+
   const [formData, setFormData] = useState({
     originHub: '',
     destinationCity: '',
     weightKg: '',
-    serviceType: 'standard'
+    serviceType: 'standard',
   });
 
-  const [errors, setErrors] = useState({});
+  const [errors, setErrors]           = useState({});
+  const [submitting, setSubmitting]   = useState(false);
+  const [serverError, setServerError] = useState('');
+  const [successInfo, setSuccessInfo] = useState(null); // { trackingId }
 
+  // ── Controlled input handler ──────────────────────────────────────────────
   const handleChange = (e) => {
     const { name, value } = e.target;
-    setFormData(prev => ({
-      ...prev,
-      [name]: value
-    }));
-    // Clear error for this field when user starts typing
-    if (errors[name]) {
-      setErrors(prev => ({
-        ...prev,
-        [name]: ''
-      }));
-    }
+    setFormData(prev => ({ ...prev, [name]: value }));
+    if (errors[name]) setErrors(prev => ({ ...prev, [name]: '' }));
+    // Clear previous server messages on new input
+    if (serverError) setServerError('');
+    if (successInfo) setSuccessInfo(null);
   };
 
+  // ── Live estimated charge — calculated during render, NOT in state ────────
   const calculateCharge = () => {
     const weight = parseFloat(formData.weightKg);
     if (!weight || weight <= 0) return 0;
-
-    // Base calculation: ₹50 + ₹20 × weightKg
-    let charge = 50 + (20 * weight);
-
-    // For express: multiply by 1.5
-    if (formData.serviceType === 'express') {
-      charge = charge * 1.5;
-    }
-
-    // Round to nearest rupee
-    return Math.round(charge);
+    const base = 50 + 20 * weight;
+    return Math.round(formData.serviceType === 'express' ? base * 1.5 : base);
   };
 
-  const validateForm = () => {
+  // ── Validation ────────────────────────────────────────────────────────────
+  const validate = () => {
     const newErrors = {};
-
-    if (!formData.originHub.trim()) {
+    if (!formData.originHub.trim())
       newErrors.originHub = 'Origin hub is required';
-    }
-
-    if (!formData.destinationCity.trim()) {
+    if (!formData.destinationCity.trim())
       newErrors.destinationCity = 'Destination city is required';
-    }
-
-    if (!formData.weightKg) {
+    if (!formData.weightKg)
       newErrors.weightKg = 'Weight is required';
-    } else if (parseFloat(formData.weightKg) <= 0) {
+    else if (parseFloat(formData.weightKg) <= 0)
       newErrors.weightKg = 'Weight must be greater than 0';
-    }
-
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   };
 
-  const handleSubmit = (e) => {
+  // ── Submit — POST /api/v1/parcels ─────────────────────────────────────────
+  const handleSubmit = async (e) => {
     e.preventDefault();
+    if (!validate()) return;
+    if (submitting) return; // prevent duplicate submissions
 
-    if (validateForm()) {
-      const charge = calculateCharge();
-      alert(`Parcel booking prepared!\n\nOrigin: ${formData.originHub}\nDestination: ${formData.destinationCity}\nWeight: ${formData.weightKg} kg\nService: ${formData.serviceType}\nCharge: ₹${charge}\n\nAPI integration will be implemented in Phase 2`);
-      
-      // Reset form
-      setFormData({
-        originHub: '',
-        destinationCity: '',
-        weightKg: '',
-        serviceType: 'standard'
-      });
+    setSubmitting(true);
+    setServerError('');
+    setSuccessInfo(null);
+
+    try {
+      const payload = {
+        originHubId:     formData.originHub,      // backend expects originHubId
+        destinationCity: formData.destinationCity,
+        weightKg:        parseFloat(formData.weightKg),
+        serviceType:     formData.serviceType,
+      };
+
+      // bookParcel sends POST with Bearer token; backend returns HTTP 201
+      const data = await bookParcel(payload, token);
+
+      // The server returns the created parcel — surface its trackingId
+      const trackingId = data.parcel?.trackingId ?? data.trackingId ?? 'N/A';
+      setSuccessInfo({ trackingId });
+
+      // Reset form after success
+      setFormData({ originHub: '', destinationCity: '', weightKg: '', serviceType: 'standard' });
+    } catch (err) {
+      setServerError(err.message || 'Booking failed. Please try again.');
+    } finally {
+      setSubmitting(false);
     }
   };
 
   const estimatedCharge = calculateCharge();
 
+  // ── Render ────────────────────────────────────────────────────────────────
   return (
     <div className="book-parcel-page">
       <div className="page-container">
@@ -90,7 +96,23 @@ const BookParcelPage = () => {
           <p>Fill in the details to book your parcel delivery</p>
         </div>
 
-        <form onSubmit={handleSubmit} className="booking-form">
+        {/* Success banner */}
+        {successInfo && (
+          <div className="success-banner">
+            <span className="success-icon">✅</span>
+            <div>
+              <strong>Parcel booked successfully!</strong>
+              <p>Your tracking ID: <span className="tracking-id-display">{successInfo.trackingId}</span></p>
+            </div>
+          </div>
+        )}
+
+        {/* Server error */}
+        {serverError && (
+          <div className="server-error-msg">{serverError}</div>
+        )}
+
+        <form onSubmit={handleSubmit} className="booking-form" noValidate>
           <div className="form-row">
             <div className="form-group">
               <label htmlFor="originHub">Origin Hub *</label>
@@ -102,10 +124,9 @@ const BookParcelPage = () => {
                 onChange={handleChange}
                 placeholder="Enter origin hub"
                 className={`form-input ${errors.originHub ? 'error' : ''}`}
+                disabled={submitting}
               />
-              {errors.originHub && (
-                <span className="error-text">{errors.originHub}</span>
-              )}
+              {errors.originHub && <span className="error-text">{errors.originHub}</span>}
             </div>
 
             <div className="form-group">
@@ -118,10 +139,9 @@ const BookParcelPage = () => {
                 onChange={handleChange}
                 placeholder="Enter destination city"
                 className={`form-input ${errors.destinationCity ? 'error' : ''}`}
+                disabled={submitting}
               />
-              {errors.destinationCity && (
-                <span className="error-text">{errors.destinationCity}</span>
-              )}
+              {errors.destinationCity && <span className="error-text">{errors.destinationCity}</span>}
             </div>
           </div>
 
@@ -138,10 +158,9 @@ const BookParcelPage = () => {
                 step="0.1"
                 min="0.1"
                 className={`form-input ${errors.weightKg ? 'error' : ''}`}
+                disabled={submitting}
               />
-              {errors.weightKg && (
-                <span className="error-text">{errors.weightKg}</span>
-              )}
+              {errors.weightKg && <span className="error-text">{errors.weightKg}</span>}
             </div>
 
             <div className="form-group">
@@ -152,6 +171,7 @@ const BookParcelPage = () => {
                 value={formData.serviceType}
                 onChange={handleChange}
                 className="form-input"
+                disabled={submitting}
               >
                 <option value="standard">Standard</option>
                 <option value="express">Express</option>
@@ -159,13 +179,18 @@ const BookParcelPage = () => {
             </div>
           </div>
 
+          {/* Live charge — updates on every keystroke, never stored in state */}
           <div className="charge-display">
             <div className="charge-label">Estimated Charge:</div>
             <div className="charge-value">₹{estimatedCharge}</div>
           </div>
 
-          <button type="submit" className="submit-btn">
-            Book Parcel
+          <p className="charge-note">
+            * Final charge is calculated by the server and may vary slightly.
+          </p>
+
+          <button type="submit" className="submit-btn" disabled={submitting}>
+            {submitting ? 'Booking...' : 'Book Parcel'}
           </button>
         </form>
       </div>
