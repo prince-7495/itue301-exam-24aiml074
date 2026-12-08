@@ -1,10 +1,12 @@
 import { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
+import { useNavigate } from 'react-router-dom';
 import { bookParcel } from '../api/api';
 import './BookParcelPage.css';
 
 const BookParcelPage = () => {
-  const { token } = useAuth();
+  const { token, logout } = useAuth();
+  const navigate = useNavigate();
 
   const [formData, setFormData] = useState({
     originHub: '',
@@ -79,6 +81,12 @@ const BookParcelPage = () => {
       // Reset form after success
       setFormData({ originHub: '', destinationCity: '', weightKg: '', serviceType: 'standard' });
     } catch (err) {
+      // If token is invalid/expired, logout and redirect to login
+      if (err.status === 401) {
+        logout();
+        navigate('/login');
+        return;
+      }
       setServerError(err.message || 'Booking failed. Please try again.');
     } finally {
       setSubmitting(false);

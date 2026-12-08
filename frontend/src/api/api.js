@@ -47,6 +47,16 @@ export const apiRequest = async (endpoint, options = {}, token = null) => {
   return data;
 };
 
+// ─── Auth endpoints ──────────────────────────────────────────────────────────
+
+/** POST /auth/register — register a new customer */
+export const registerCustomer = (payload) =>
+  apiRequest('/auth/register', { method: 'POST', body: JSON.stringify(payload) });
+
+/** POST /auth/login — authenticate and receive JWT */
+export const loginCustomer = (payload) =>
+  apiRequest('/auth/login', { method: 'POST', body: JSON.stringify(payload) });
+
 // ─── Parcel endpoints ────────────────────────────────────────────────────────
 
 /** GET /parcels/my — fetch the logged-in customer's parcels */

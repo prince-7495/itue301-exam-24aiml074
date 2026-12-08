@@ -1,4 +1,4 @@
-import { createContext, useState, useContext } from 'react';
+import { createContext, useState, useContext, useEffect } from 'react';
 
 const AuthContext = createContext();
 
@@ -9,20 +9,47 @@ export const AuthProvider = ({ children }) => {
     role: null
   });
 
+  // Load auth state from localStorage on mount
+  useEffect(() => {
+    const storedToken = localStorage.getItem('token');
+    const storedCustomer = localStorage.getItem('customer');
+    const storedRole = localStorage.getItem('role');
+
+    if (storedToken && storedCustomer && storedRole) {
+      setAuthState({
+        token: storedToken,
+        customer: JSON.parse(storedCustomer),
+        role: storedRole
+      });
+    }
+  }, []);
+
   const login = (customer, token, role) => {
+    // Store in memory
     setAuthState({
       customer,
       token,
       role
     });
+    
+    // Persist to localStorage
+    localStorage.setItem('token', token);
+    localStorage.setItem('customer', JSON.stringify(customer));
+    localStorage.setItem('role', role);
   };
 
   const logout = () => {
+    // Clear memory
     setAuthState({
       customer: null,
       token: null,
       role: null
     });
+    
+    // Clear localStorage
+    localStorage.removeItem('token');
+    localStorage.removeItem('customer');
+    localStorage.removeItem('role');
   };
 
   return (
